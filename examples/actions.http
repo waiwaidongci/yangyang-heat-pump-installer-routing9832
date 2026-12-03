@@ -1,0 +1,40 @@
+@base = http://127.0.0.1:19509
+
+GET {{base}}/health
+
+###
+
+GET {{base}}/v1/actions
+
+###
+
+POST {{base}}/v1/actions/publish-installer
+Content-Type: application/json
+
+{
+  "item_id": "lincoln-retrofit",
+  "spec": {
+    "postcode_prefixes": [
+      "ln",
+      "ln5"
+    ],
+    "certifications": [
+      "heat-qualified"
+    ],
+    "systems": [
+      "air-source"
+    ],
+    "available": [
+      "2026-12-03T10:00:00Z",
+      "2026-12-07T10:00:00Z"
+    ],
+    "minimum_kw": 3,
+    "maximum_kw": 18,
+    "lead_days": 1,
+    "last_capacity_update": "2026-12-03T10:00:00Z",
+    "quote_floor": 4100
+  },
+  "market": "eastern-grid",
+  "revision": 1,
+  "capacity": 2
+}

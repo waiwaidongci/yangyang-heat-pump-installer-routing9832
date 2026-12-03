@@ -1,0 +1,291 @@
+[
+  {
+    "action": "publish-installer",
+    "data": {
+      "item_id": "lincoln-retrofit",
+      "spec": {
+        "postcode_prefixes": [
+          "ln",
+          "ln5"
+        ],
+        "certifications": [
+          "heat-qualified"
+        ],
+        "systems": [
+          "air-source"
+        ],
+        "available": [
+          "2026-12-03T10:00:00Z",
+          "2026-12-07T10:00:00Z"
+        ],
+        "minimum_kw": 3,
+        "maximum_kw": 18,
+        "lead_days": 1,
+        "last_capacity_update": "2026-12-03T10:00:00Z",
+        "quote_floor": 4100
+      },
+      "market": "eastern-grid",
+      "revision": 1,
+      "capacity": 2
+    },
+    "expect": {
+      "revision": 1,
+      "changed": true
+    }
+  },
+  {
+    "action": "publish-installer",
+    "data": {
+      "item_id": "old-roster",
+      "spec": {
+        "postcode_prefixes": [
+          "ln",
+          "ln5"
+        ],
+        "certifications": [
+          "heat-qualified"
+        ],
+        "systems": [
+          "air-source"
+        ],
+        "available": [
+          "2026-12-03T10:00:00Z",
+          "2026-12-07T10:00:00Z"
+        ],
+        "minimum_kw": 3,
+        "maximum_kw": 18,
+        "lead_days": 1,
+        "last_capacity_update": "2026-11-10T10:00:00Z",
+        "quote_floor": 4100
+      },
+      "market": "eastern-grid",
+      "revision": 1,
+      "capacity": 2
+    },
+    "expect": {
+      "revision": 1
+    }
+  },
+  {
+    "action": "publish-lead",
+    "data": {
+      "audience": "energy-advice-desk",
+      "market": "eastern-grid",
+      "request_id": "request-today",
+      "revision": 1,
+      "valid_from": "2026-12-03T10:00:00Z",
+      "valid_until": "2026-12-04T10:00:00Z",
+      "units": 1,
+      "criteria": {
+        "postcode": "ln57zy",
+        "required_certificates": [
+          "heat-qualified"
+        ],
+        "system": "air-source",
+        "power_kw": 10,
+        "deadline": "2026-12-07T10:00:00Z",
+        "budget": 7000,
+        "allow_stale_capacity": "no"
+      }
+    },
+    "expect": {
+      "revision": 1,
+      "status": "open"
+    }
+  },
+  {
+    "action": "route-referral",
+    "data": {
+      "audience": "energy-advice-desk",
+      "decision_id": "dispatch-list",
+      "request_id": "request-today",
+      "as_of": "2026-12-03T10:00:00Z"
+    },
+    "expect": {
+      "item_ids": [
+        "lincoln-retrofit"
+      ],
+      "exclusions": {
+        "outdated_capacity": 1
+      }
+    }
+  },
+  {
+    "action": "check-postcode-coverage",
+    "data": {
+      "audience": "energy-advice-desk",
+      "item_id": "lincoln-retrofit",
+      "request_id": "request-today",
+      "as_of": "2026-12-03T10:00:00Z"
+    },
+    "expect": {
+      "prefix_length": 3
+    }
+  },
+  {
+    "action": "hold-survey",
+    "data": {
+      "audience": "energy-advice-desk",
+      "decision_id": "dispatch-list",
+      "item_id": "old-roster",
+      "commitment_id": "rejected-one",
+      "as_of": "2026-12-03T10:00:00Z"
+    },
+    "expect": {
+      "error": {
+        "code": "unranked_candidate",
+        "message": "Select an item from the saved decision"
+      }
+    },
+    "error": 409
+  },
+  {
+    "action": "hold-survey",
+    "data": {
+      "audience": "energy-advice-desk",
+      "decision_id": "dispatch-list",
+      "item_id": "lincoln-retrofit",
+      "commitment_id": "allocation-one",
+      "as_of": "2026-12-03T10:00:00Z"
+    },
+    "expect": {
+      "state": "held",
+      "request_revision": 1,
+      "item_revision": 1
+    }
+  },
+  {
+    "action": "publish-installer",
+    "data": {
+      "item_id": "corrupted-row",
+      "spec": {
+        "postcode_prefixes": [
+          "ln",
+          "ln5"
+        ],
+        "certifications": [
+          "heat-qualified"
+        ],
+        "systems": [
+          "air-source"
+        ],
+        "available": [
+          "2026-12-03T10:00:00Z",
+          "2026-12-07T10:00:00Z"
+        ],
+        "minimum_kw": 3,
+        "maximum_kw": 18,
+        "lead_days": 1,
+        "last_capacity_update": "2026-12-03T10:00:00Z",
+        "quote_floor": 4100
+      },
+      "market": "eastern-grid",
+      "revision": 1,
+      "capacity": true
+    },
+    "expect": {
+      "error": {
+        "code": "invalid_action_input",
+        "message": "capacity must be an integer between 0 and 1000"
+      }
+    },
+    "error": 422
+  },
+  {
+    "action": "confirm-referral",
+    "data": {
+      "audience": "energy-advice-desk",
+      "commitment_id": "allocation-one",
+      "as_of": "2026-12-03T10:01:00Z"
+    },
+    "expect": {
+      "state": "committed",
+      "item_id": "lincoln-retrofit"
+    }
+  },
+  {
+    "action": "report-survey",
+    "data": {
+      "audience": "energy-advice-desk",
+      "event_id": "operating-result",
+      "commitment_id": "allocation-one",
+      "observed_at": "2026-12-03T10:03:00Z",
+      "code": "survey_completed"
+    },
+    "expect": {
+      "changed": true,
+      "item_revision": 1
+    }
+  },
+  {
+    "action": "installer-performance",
+    "data": {
+      "item_id": "lincoln-retrofit",
+      "item_revision": 1,
+      "as_of": "2026-12-03T10:03:00Z"
+    },
+    "expect": {
+      "samples": 1,
+      "codes": {
+        "survey_completed": 1
+      }
+    }
+  },
+  {
+    "action": "decision-drift",
+    "data": {
+      "audience": "energy-advice-desk",
+      "decision_id": "dispatch-list",
+      "as_of": "2026-12-03T10:03:00Z"
+    },
+    "expect": {
+      "request_changed": false,
+      "stale_items": [],
+      "expired": false
+    }
+  },
+  {
+    "action": "set-installer-status",
+    "data": {
+      "item_id": "lincoln-retrofit",
+      "expected_revision": 1,
+      "status": "suspended"
+    },
+    "expect": {
+      "status": "suspended",
+      "revision": 2
+    }
+  },
+  {
+    "action": "route-referral",
+    "data": {
+      "audience": "energy-advice-desk",
+      "decision_id": "post-correction",
+      "request_id": "request-today",
+      "as_of": "2026-12-03T10:00:00Z"
+    },
+    "expect": {
+      "item_ids": [],
+      "exclusions": {
+        "suspended": 1,
+        "outdated_capacity": 1
+      }
+    }
+  },
+  {
+    "action": "route-referral",
+    "data": {
+      "audience": "outsider",
+      "decision_id": "member-check",
+      "request_id": "request-today",
+      "as_of": "2026-12-03T10:00:00Z"
+    },
+    "expect": {
+      "error": {
+        "code": "unknown_request",
+        "message": "No matching request for the current audience"
+      }
+    },
+    "error": 404
+  }
+]
