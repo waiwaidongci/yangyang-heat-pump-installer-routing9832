@@ -32,6 +32,7 @@ ACTIONS = {
     "expire-holds": commitments.expire,
     "commitment-board": commitments.operation_board,
     "report-survey": feedback.record,
+    "correct-survey-receipt": feedback.correct,
     "survey-report": feedback.read,
     "installer-performance": feedback.summary,
     "outcome-timeline": feedback.history,

@@ -4,6 +4,7 @@ import json
 from ..codec import encode
 from ..errors import ServiceError
 from . import installer_roster as supply, survey_leads as profiles, routing as ranking
+from . import preference
 from .validation import instant, integer, token
 
 
@@ -125,13 +126,22 @@ def transition(db, data, target):
             raise ServiceError(409, "commitment_expired", "The hold has expired")
         live_versions(db, record, record, record["audience"], now)
     if target == "released" and previous_state == "committed":
-        reported = db.execute("SELECT 1 FROM visit_receipts_events WHERE commitment_id=?",
-                              (record["commitment_id"],)).fetchone()
+        reported = db.execute(
+            "SELECT 1 FROM visit_receipts_events WHERE commitment_id=? UNION ALL "
+            "SELECT 1 FROM visit_receipt_corrections WHERE commitment_id=? LIMIT 1",
+            (record["commitment_id"], record["commitment_id"]),
+        ).fetchone()
         if reported:
             raise ServiceError(409, "commitment_settled", "A reported commitment cannot be released")
     db.execute("UPDATE referral_slots_ledger SET state=?,updated_at=? WHERE commitment_id=?",
                (target, now, record["commitment_id"]))
-    return lookup(db, record["commitment_id"], record["audience"])
+    reviews = []
+    if target == "committed":
+        reviews = preference.review_item(db, record["item_id"], now)
+    result = lookup(db, record["commitment_id"], record["audience"])
+    if reviews:
+        result["reviews"] = reviews
+    return result
 
 
 def commit(db, data):

@@ -5,6 +5,7 @@ from collections import Counter
 from ..codec import encode, payload_hash
 from ..errors import ServiceError
 from . import installer_roster as supply, survey_leads as profiles, visit_receipts as feedback
+from . import preference
 from .validation import instant, integer, token
 
 
@@ -20,6 +21,8 @@ def configure(db):
             candidates TEXT NOT NULL,
             exclusions TEXT NOT NULL,
             digest TEXT NOT NULL,
+            preferred_item_id TEXT,
+            preferred_withdrawn_at INTEGER,
             FOREIGN KEY(request_id, request_revision)
                 REFERENCES survey_leads_revisions(request_id, revision)
         )
@@ -28,6 +31,25 @@ def configure(db):
         CREATE INDEX IF NOT EXISTS routing_decisions_request
         ON routing_decisions(request_id, audience, as_of)
     """)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS routing_decision_candidates(
+            decision_id TEXT NOT NULL REFERENCES routing_decisions(decision_id),
+            item_id TEXT NOT NULL,
+            item_revision INTEGER NOT NULL,
+            prefix TEXT NOT NULL,
+            system TEXT NOT NULL,
+            PRIMARY KEY(decision_id, item_id)
+        )
+    """)
+    db.execute("""
+        CREATE INDEX IF NOT EXISTS routing_decision_candidates_supply
+        ON routing_decision_candidates(item_id, decision_id)
+    """)
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(routing_decisions)")}
+    for name, definition in (("preferred_item_id", "TEXT"),
+                             ("preferred_withdrawn_at", "INTEGER")):
+        if name not in columns:
+            db.execute(f"ALTER TABLE routing_decisions ADD COLUMN {name} {definition}")
 
 
 from math import exp
@@ -109,6 +131,7 @@ def available_units(db, item, now):
 def evaluate(db, request, now):
     candidates = []
     exclusions = Counter()
+    criteria = request["criteria"]
     for item in supply.latest(db, request["market"]):
         if item["status"] != "available":
             exclusions[item["status"]] += 1
@@ -117,16 +140,21 @@ def evaluate(db, request, now):
         if remaining < request["units"]:
             exclusions["capacity"] += 1
             continue
-        assessment = measure(item["spec"], request["criteria"], now)
+        assessment = measure(item["spec"], criteria, now)
         if isinstance(assessment, str):
             exclusions[assessment] += 1
             continue
         components = assessment["components"]
         components["operating_history"] = feedback.adjustment(db, item, now)
+        prefix = criteria["postcode"][:assessment["details"]["postcode_specificity"]]
+        counts = preference.counts_for(db, item["item_id"], prefix, criteria["system"], now)
         candidates.append({"item_id": item["item_id"], "item_revision": item["revision"],
                            "score": sum(components.values()), "remaining": remaining,
-                           "components": components, "details": assessment["details"]})
-    candidates.sort(key=lambda candidate: (-candidate["score"], candidate["item_id"]))
+                           "components": components, "details": assessment["details"],
+                           "fulfilment": preference.snapshot(counts), "_counts": counts})
+    candidates = preference.rank(candidates)
+    for candidate in candidates:
+        del candidate["_counts"]
     return candidates, dict(exclusions)
 
 
@@ -147,6 +175,13 @@ def read(db, data):
 def public_result(decision):
     result = {key: value for key, value in decision.items() if key not in {"audience", "digest"}}
     result["item_ids"] = [candidate["item_id"] for candidate in result["candidates"]]
+    result["preferred_item_id"] = decision.get("preferred_item_id")
+    result["samples"] = {candidate["item_id"]: candidate["fulfilment"]["samples"]
+                         for candidate in result["candidates"]
+                         if "fulfilment" in candidate}
+    result["intervals"] = {candidate["item_id"]: candidate["fulfilment"]["interval"]
+                           for candidate in result["candidates"]
+                           if "fulfilment" in candidate}
     return result
 
 
@@ -172,10 +207,13 @@ def issue(db, data):
         raise ServiceError(409, "stale_request", "Refresh the survey lead first")
     candidates, exclusions = evaluate(db, request, now)
     expiry = min(now + 750, request["valid_until"])
+    preferred = next((candidate["item_id"] for candidate in candidates if candidate["preferred"]), None)
     candidates = candidates[:limit]
-    db.execute("INSERT INTO routing_decisions VALUES(?,?,?,?,?,?,?,?,?)",
+    preferred = preferred if preferred in {candidate["item_id"] for candidate in candidates} else None
+    db.execute("INSERT INTO routing_decisions VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                (identity, request_id, request["revision"], audience, now, expiry,
-                encode(candidates), encode(exclusions), criteria_key))
+                encode(candidates), encode(exclusions), criteria_key, preferred, None))
+    preference.record_candidates(db, identity, candidates, request["criteria"])
     return read(db, data)
 
 
